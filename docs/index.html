@@ -169,6 +169,14 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   .sheet .opt.on { font-weight: 600; }
   .sheet .opt small { color: var(--faint); font-size: 12.5px; font-weight: 400; }
 
+  .stay-form .field { margin-top: 14px; }
+  .stay-form .pair { display: grid; grid-template-columns: 1fr 120px; gap: 8px; margin-top: 6px; }
+  .stay-form select, .stay-form input { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--rule-strong); border-radius: 6px; padding: 9px 10px; min-height: 42px; -webkit-appearance: none; appearance: none; }
+  .stay-form .hint { font-size: 12.5px; color: var(--muted); margin-top: 12px; }
+  .stay-form .form-err { font-size: 13px; color: var(--accent); margin-top: 8px; }
+  .stay-form .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .stay-form .btn { margin-top: 0; }
+  .ghost { padding: 9px 14px; border-radius: 6px; font-weight: 500; font-size: 14px; color: var(--muted); }
   .toast { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 6px; font-size: 13.5px; font-weight: 500; z-index: 30; max-width: calc(100% - 40px); text-align: center; }
 </style>
 </head>
@@ -201,17 +209,19 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby_p502woyd9CkOhgTeW
 const POLL_MS = 20000;
 const YEAR = 2026;
 
+// `stay` is only the starting value; whatever someone saves in the Stays tab replaces it.
 const PEOPLE = [
-  { name: "Mom", from: "12-21", to: "12-28" },
-  { name: "Dad", from: "12-21", to: "12-28" },
-  { name: "Garrett", from: "12-21", to: "12-26" },
-  { name: "Rachel", from: "12-21", to: "12-26" },
-  { name: "Erika", from: "12-21", to: "12-28" },
-  { name: "Addison", from: "12-24", to: "12-28" },
-  // Arrive the night of the 24th (after dinner) and leave the morning of the 28th.
-  { name: "Harris", from: "12-25", to: "12-27", late: "12-24" },
-  { name: "Chloe", from: "12-25", to: "12-27", late: "12-24" },
+  { name: "Mom", host: true },
+  { name: "Dad", host: true },
+  { name: "Garrett", stay: { arrive: "2026-12-21", arriveTime: "", depart: "2026-12-27", departTime: "" } },
+  { name: "Rachel", stay: { arrive: "2026-12-21", arriveTime: "", depart: "2026-12-27", departTime: "" } },
+  { name: "Erika", stay: { arrive: "2026-12-21", arriveTime: "", depart: "", departTime: "" } },
+  { name: "Addison", stay: { arrive: "2026-12-24", arriveTime: "", depart: "2026-12-29", departTime: "" } },
+  { name: "Harris", stay: { arrive: "2026-12-24", arriveTime: "20:00", depart: "2026-12-28", departTime: "09:00" } },
+  { name: "Chloe", stay: { arrive: "2026-12-24", arriveTime: "20:00", depart: "2026-12-28", departTime: "09:00" } },
 ];
+// Arriving after DINNER_AT misses that dinner; leaving counts only at or after DINNER_DONE. A blank leave time means before dinner.
+const DINNER_AT = "18:00", DINNER_DONE = "19:30";
 const DOGS = ["Maisie", "Oscar"];
 const DOC_SERVES = 8;
 
@@ -346,9 +356,35 @@ const fmtDate = (d, long) => {
   const wd = dt.toLocaleDateString("en-US", { weekday: long ? "long" : "short" });
   return long ? `${wd}, Dec ${dt.getDate()}` : `${wd} ${dt.getDate()}`;
 };
-const here = (p, d) => p.from <= d && d <= p.to;
-const atDinner = d => PEOPLE.filter(p => here(p, d)).map(p => p.name);
-const arrivingLate = d => PEOPLE.filter(p => p.late === d).map(p => p.name);
+const isoOf = d => `${YEAR}-${d}`;
+const guests = () => PEOPLE.filter(p => !p.host);
+const stayOf = n => state.stays.find(s => s.name === n) || PEOPLE.find(p => p.name === n).stay;
+function eats(p, d) {
+  if (p.host) return true;
+  const s = stayOf(p.name), day = isoOf(d);
+  if (day < s.arrive || (day === s.arrive && s.arriveTime > DINNER_AT)) return false;
+  if (s.depart && (day > s.depart || (day === s.depart && !(s.departTime >= DINNER_DONE)))) return false;
+  return true;
+}
+const atDinner = d => PEOPLE.filter(p => eats(p, d)).map(p => p.name);
+const arrivingLate = d => guests().filter(p => stayOf(p.name).arrive === isoOf(d) && stayOf(p.name).arriveTime > DINNER_AT).map(p => p.name);
+
+const STAY_DATES = (() => {
+  const out = [];
+  for (const t = new Date(2026, 11, 14); t <= new Date(2027, 0, 4); t.setDate(t.getDate() + 1))
+    out.push(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`);
+  return out;
+})();
+const fmtISO = s => {
+  const [y, m, d] = s.split("-").map(Number), dt = new Date(y, m - 1, d);
+  return `${dt.toLocaleDateString("en-US", { weekday: "short" })}, ${dt.toLocaleDateString("en-US", { month: "short" })} ${d}`;
+};
+const fmtTime = t => {
+  if (!t) return "";
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "am" : "pm"}`;
+};
+const joinNames = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
 
 function todayKey() {
   const n = new Date();
@@ -367,7 +403,7 @@ const store = {
   set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} },
 };
 
-let state = { signups: [], checks: [], pantry: [] };
+let state = { signups: [], checks: [], pantry: [], stays: [] };
 let loaded = false, loadErr = false, pending = 0;
 let me = PEOPLE.some(p => p.name === store.get("cw.name")) ? store.get("cw.name") : null;
 let tab = ["overview", "day", "groceries", "me"].includes(store.get("cw.tab")) ? store.get("cw.tab") : "overview";
@@ -378,7 +414,10 @@ let gday = day;
 
 // Preview mode mirrors Code.gs so the page can be tried before the script is deployed.
 const mock = {
-  load() { try { return JSON.parse(store.get("cw.mock")) || { signups: [], checks: [], pantry: [] }; } catch (e) { return { signups: [], checks: [], pantry: [] }; } },
+  load() {
+    const empty = { signups: [], checks: [], pantry: [], stays: [] };
+    try { return { ...empty, ...JSON.parse(store.get("cw.mock")) }; } catch (e) { return empty; }
+  },
   save(s) { store.set("cw.mock", JSON.stringify(s)); },
   call(body) {
     const s = this.load();
@@ -390,6 +429,9 @@ const mock = {
       if (holder) { if (holder.name !== body.name) extra = { ok: false, error: "taken", by: holder.name }; }
       else if (other) extra = { ok: false, error: "busy", role: other.role };
       else s.signups.push({ date: body.date, role: body.role, name: body.name });
+    } else if (body.action === "stay") {
+      const { name, arrive, arriveTime, depart, departTime } = body;
+      s.stays = s.stays.filter(x => x.name !== name).concat({ name, arrive, arriveTime, depart, departTime });
     } else if (body.action === "unsign") {
       s.signups = s.signups.filter(x => !(x.date === body.date && x.role === body.role && x.name === body.name));
     } else {
@@ -408,7 +450,7 @@ async function api(body) {
     const out = SCRIPT_URL
       ? await (body ? fetch(SCRIPT_URL, { method: "POST", body: JSON.stringify(body) }) : fetch(SCRIPT_URL)).then(r => r.json())
       : mock.call(body);
-    if (Array.isArray(out.signups)) state = { signups: out.signups, checks: out.checks || [], pantry: out.pantry || [] };
+    if (Array.isArray(out.signups)) state = { signups: out.signups, checks: out.checks || [], pantry: out.pantry || [], stays: out.stays || [] };
     loaded = true; loadErr = false;
     return out;
   } catch (e) {
@@ -424,13 +466,25 @@ const checkOf = k => state.checks.find(c => c.key === k) || null;
 const pantryOf = k => state.pantry.find(c => c.key === k) || null;
 const roleLabel = id => ROLES.find(r => r.id === id).label;
 
-const MOVES = [
-  ["Mon, Dec 21", "Garrett, Rachel, Erika and Maisie arrive"],
-  ["Thu, Dec 24", "Addison arrives. Harris and Chloe arrive in the evening"],
-  ["Sun, Dec 27", "Garrett and Rachel leave"],
-  ["Mon, Dec 28", "Harris and Chloe leave in the morning"],
-  ["Tue, Dec 29", "Addison leaves (about)"],
-];
+function moves() {
+  const groups = new Map();
+  guests().forEach(p => {
+    const s = stayOf(p.name);
+    [["arrive", s.arrive, s.arriveTime], ["leave", s.depart, s.departTime]].forEach(([kind, date, time]) => {
+      if (!date) return;
+      const id = `${date}|${time || "12:00"}|${kind}|${time}`;
+      if (!groups.has(id)) groups.set(id, { kind, date, time, names: [] });
+      groups.get(id).names.push(p.name);
+    });
+  });
+  return [...groups.keys()].sort().map(k => groups.get(k));
+}
+const undecided = () => guests().filter(p => !stayOf(p.name).depart).map(p => p.name);
+const staySummary = n => {
+  const s = stayOf(n);
+  const end = s.depart ? `${fmtISO(s.depart)}${s.departTime ? " " + fmtTime(s.departTime) : ""}` : "leaving TBD";
+  return `${fmtISO(s.arrive)}${s.arriveTime ? " " + fmtTime(s.arriveTime) : ""} to ${end}`;
+};
 
 const ICON = {
   chevDown: `<svg class="chev" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 6l4 4 4-4"/></svg>`,
@@ -459,11 +513,53 @@ function pickName(then) {
   const bg = document.createElement("div");
   bg.className = "scrim";
   bg.innerHTML = `<div class="sheet"><h4>Who's using this phone?</h4><p>Your name is saved on this device. Change it any time from the top of the page.</p>
-    ${PEOPLE.map(p => `<button class="opt${p.name === me ? " on" : ""}" data-n="${esc(p.name)}"><span>${esc(p.name)}</span>${p.name === me ? ICON.check : `<small>${p.from === "12-21" && p.to === "12-28" ? "All week" : `${fmtDate(p.late || p.from)} to ${p.to === "12-28" ? "end" : fmtDate(DATES[DATES.indexOf(p.to) + 1])}`}</small>`}</button>`).join("")}</div>`;
+    ${PEOPLE.map(p => `<button class="opt${p.name === me ? " on" : ""}" data-n="${esc(p.name)}"><span>${esc(p.name)}</span>${p.name === me ? ICON.check : `<small>${p.host ? "Hosting" : esc(staySummary(p.name))}</small>`}</button>`).join("")}</div>`;
   bg.addEventListener("click", e => {
     const b = e.target.closest("button[data-n]");
     if (b) { me = b.dataset.n; store.set("cw.name", me); bg.remove(); render(); if (then) then(); }
     else if (e.target === bg) bg.remove();
+  });
+  document.body.appendChild(bg);
+}
+
+function editStay(name) {
+  const s = stayOf(name);
+  const opts = (sel, blank) => (blank ? `<option value="">Not sure yet</option>` : "") +
+    STAY_DATES.map(d => `<option value="${d}" ${d === sel ? "selected" : ""}>${fmtISO(d)}</option>`).join("");
+  const bg = document.createElement("div");
+  bg.className = "scrim";
+  bg.innerHTML = `<form class="sheet stay-form">
+    <h4>Travel dates</h4>
+    <p>${esc(name)}'s arrival and departure. Dinner is around ${fmtTime(DINNER_AT)}, and each night's headcount updates from this.</p>
+    <div class="field"><span class="label">Arriving</span><div class="pair">
+      <select name="arrive" aria-label="Arrival date">${opts(s.arrive)}</select>
+      <input type="time" name="arriveTime" value="${s.arriveTime}" aria-label="Arrival time"/></div></div>
+    <div class="field"><span class="label">Leaving</span><div class="pair">
+      <select name="depart" aria-label="Departure date">${opts(s.depart, true)}</select>
+      <input type="time" name="departTime" value="${s.departTime}" aria-label="Departure time"/></div></div>
+    <p class="hint">Times are optional. With no arrival time we count you for dinner that night. With no leaving time we assume you leave before dinner.</p>
+    <p class="form-err" hidden></p>
+    <div class="form-actions"><button type="button" class="ghost" data-cancel>Cancel</button><button type="submit" class="btn">Save dates</button></div>
+  </form>`;
+  const form = bg.querySelector("form");
+  bg.addEventListener("click", e => { if (e.target === bg || e.target.closest("[data-cancel]")) bg.remove(); });
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(form));
+    if (!v.depart) v.departTime = "";
+    const err = form.querySelector(".form-err");
+    if (v.depart && (v.depart < v.arrive || (v.depart === v.arrive && v.departTime && v.arriveTime && v.departTime < v.arriveTime))) {
+      err.textContent = "Leaving has to be after arriving."; err.hidden = false; return;
+    }
+    const prev = state.stays;
+    state.stays = state.stays.filter(x => x.name !== name).concat({ name, ...v });
+    bg.remove(); render();
+    try {
+      const out = await api({ action: "stay", name, ...v });
+      if (!out.ok) { state.stays = prev; toast("Couldn't save the dates. Try again."); }
+      else toast(`Saved. ${name}: ${staySummary(name)}.`);
+    } catch (e2) { state.stays = prev; toast("Couldn't reach the server."); }
+    render();
   });
   document.body.appendChild(bg);
 }
@@ -512,8 +608,10 @@ function roleRow(d, r) {
   const away = !h && me && !atDinner(d).includes(me);
   const cls = mine ? "mine" : !h && r.id === "head" ? "need" : "";
   const val = h ? (mine ? `${esc(h)}<small>Tap to drop</small>` : esc(h)) : `<span class="claim">Claim</span>`;
+  const gone = h && !atDinner(d).includes(h);
+  const desc = gone ? `<span style="color:var(--accent)">${esc(h)}'s travel dates say they're not here for this dinner</span>` : r.what[0].toUpperCase() + r.what.slice(1);
   return `<button class="role ${cls}" data-slot="${d}|${r.id}" ${away ? "disabled" : ""}>
-    <div class="rl"><div class="rn">${r.label}</div><div class="rd">${r.what[0].toUpperCase() + r.what.slice(1)}</div></div>
+    <div class="rl"><div class="rn">${r.label}</div><div class="rd">${desc}</div></div>
     <div class="rv">${val}</div></button>`;
 }
 
@@ -577,11 +675,20 @@ function viewOverview() {
         <div class="stat${noHead ? " warn" : ""}"><b class="num">${noHead}</b><span>nights need a chef</span></div>
         <div class="stat"><b class="num">${g.got}/${g.total}</b><span>groceries bought</span></div>
       </div>
-      <div class="moves">${MOVES.map(([w, x]) => `<div><span class="when">${w}</span><span>${esc(x)}</span></div>`).join("")}</div>
+      <div class="sec-head" style="margin:18px 0 6px"><div class="label">Comings and goings</div><button class="aside" data-stay="${esc(me && !PEOPLE.find(p => p.name === me).host ? me : guests()[0].name)}">Update dates</button></div>
+      <div class="moves">${moves().map(g => `<div><span class="when">${fmtISO(g.date)}</span><span>${esc(joinNames(g.names))} ${g.kind === "arrive" ? (g.names.length > 1 ? "arrive" : "arrives") : (g.names.length > 1 ? "leave" : "leaves")}${g.time ? ` around ${fmtTime(g.time)}` : ""}</span></div>`).join("")}
+        ${undecided().length ? `<div><span class="when">Not set</span><span class="muted">${esc(joinNames(undecided()))}'s leaving date</span></div>` : ""}</div>
     </section>
     <section>
       <div class="sec-head"><div class="label">Dinner service</div><button class="aside" data-expand-all>${expanded.size === DATES.length ? "Collapse all" : "Expand all"}</button></div>
       <div style="border-top:1px solid var(--rule)">${nights}</div>
+    </section>
+    <section>
+      <div class="sec-head"><div class="label">Guest list</div><span class="aside">Tap a name to change dates</span></div>
+      <div style="border-top:1px solid var(--rule)">
+        <div class="row-link" style="cursor:default"><div class="rm"><div class="rt">${esc(joinNames(PEOPLE.filter(p => p.host).map(p => p.name)))}</div><div class="rs">Hosting all week</div></div></div>
+        ${guests().map(p => `<button class="row-link" data-stay="${esc(p.name)}"><div class="rm"><div class="rt">${esc(p.name)}</div><div class="rs">${esc(staySummary(p.name))} · ${DATES.filter(d => eats(p, d)).length} dinners</div></div>${ICON.right}</button>`).join("")}
+      </div>
     </section>`;
 }
 
@@ -664,7 +771,7 @@ function viewMe() {
   const p = PEOPLE.find(x => x.name === me);
   const order = r => ROLES.findIndex(x => x.id === r);
   const mine = state.signups.filter(s => s.name === me).sort((a, b) => a.date.localeCompare(b.date) || order(a.role) - order(b.role));
-  const myDays = DATES.filter(d => here(p, d));
+  const myDays = DATES.filter(d => eats(p, d));
   const free = myDays.filter(d => !state.signups.some(s => s.date === d && s.name === me && CREW.includes(s.role)) && openCrew(d).length);
   const shop = mine.filter(s => s.role === "head").map(s => mealOf(s.date));
   const dateCol = d => `<div class="date"><small>${fmtDate(d).split(" ")[0]}</small><b>${Number(d.slice(3))}</b></div>`;
@@ -672,7 +779,8 @@ function viewMe() {
     <section>
       <div class="label">Chef de partie</div>
       <h2 class="serif" style="font-weight:500;font-size:28px;margin:4px 0 2px">${esc(me)}</h2>
-      <p class="muted" style="font-size:13.5px">At dinner ${myDays.length === DATES.length ? "every night" : `${fmtDate(myDays[0])} through ${fmtDate(myDays[myDays.length - 1])}`}${p.late ? `. Arriving the evening of ${fmtDate(p.late)}` : ""}.</p>
+      <p class="muted" style="font-size:13.5px">${p.host ? "Hosting all week." : esc(staySummary(me)) + "."} ${!myDays.length ? "Not at any dinners on these dates." : myDays.length === DATES.length ? "At dinner every night." : `At ${myDays.length} dinner${myDays.length > 1 ? "s" : ""}: ${myDays.map(d => fmtDate(d)).join(", ")}.`}</p>
+      ${p.host ? "" : `<button class="btn" data-stay="${esc(me)}">Edit travel dates</button>`}
     </section>
     <section>
       <div class="sec-head"><div class="label">Your stations</div><span class="aside">${mine.length}</span></div>
@@ -709,6 +817,7 @@ document.addEventListener("click", e => {
     const next = currentTheme() === "dark" ? "light" : "dark";
     document.documentElement.dataset.theme = next; store.set("theme", next); return render();
   }
+  if (el.dataset.stay) return editStay(el.dataset.stay);
   if (el.dataset.toggle) { const d = el.dataset.toggle; expanded.has(d) ? expanded.delete(d) : expanded.add(d); return render(); }
   if (el.hasAttribute("data-expand-all")) { const all = expanded.size === DATES.length; DATES.forEach(d => all ? expanded.delete(d) : expanded.add(d)); return render(); }
   if (el.dataset.go !== undefined) { day = DATES[Number(el.dataset.go)]; render(); return scrollTo(0, 0); }

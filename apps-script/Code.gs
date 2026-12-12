@@ -3,7 +3,10 @@ const DATES = ["12-21", "12-22", "12-23", "12-24", "12-25", "12-26", "12-27", "1
 const ROLES = ["head", "sous", "clean1", "clean2", "dessert", "app"];
 const CREW = ["head", "sous", "clean1", "clean2"];
 const ROSTER = ["Mom", "Dad", "Garrett", "Rachel", "Erika", "Addison", "Harris", "Chloe"];
+const HOSTS = ["Mom", "Dad"];
 const MAX_KEYS = 12;
+const STAY_DATE = /^(2026-12-(1[4-9]|2\d|3[01])|2027-01-0[1-4])$/;
+const STAY_TIME = /^(|([01]\d|2[0-3]):[0-5]\d)$/;
 
 function tab_(title, header) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -18,6 +21,7 @@ function tab_(title, header) {
 const signupSheet_ = () => tab_("Signups", ["key", "date", "role", "name", "at"]);
 const checkSheet_ = () => tab_("Checks", ["key", "by", "at"]);
 const pantrySheet_ = () => tab_("Pantry", ["key", "by", "at"]);
+const staySheet_ = () => tab_("Stays", ["name", "arrive", "arriveTime", "depart", "departTime", "at"]);
 
 function rows_(sh, cols) {
   const n = sh.getLastRow() - 1;
@@ -32,7 +36,8 @@ function json_(obj) {
 function state_(extra) {
   const signups = rows_(signupSheet_(), 5).map(r => ({ date: String(r[1]), role: String(r[2]), name: String(r[3]) }));
   const marks = sh => rows_(sh, 3).map(r => ({ key: String(r[0]), by: String(r[1]), at: iso_(r[2]) }));
-  return json_(Object.assign({ ok: true, signups, checks: marks(checkSheet_()), pantry: marks(pantrySheet_()) }, extra || {}));
+  const stays = rows_(staySheet_(), 5).map(r => ({ name: String(r[0]), arrive: String(r[1]), arriveTime: String(r[2]), depart: String(r[3]), departTime: String(r[4]) }));
+  return json_(Object.assign({ ok: true, signups, checks: marks(checkSheet_()), pantry: marks(pantrySheet_()), stays }, extra || {}));
 }
 
 function doGet() {
@@ -83,6 +88,18 @@ function mark_(sh, keys, on, name) {
   });
 }
 
+// Every value gets a leading apostrophe so Sheets keeps "2026-12-24" and "18:00" as text.
+function stay_(name, arrive, arriveTime, depart, departTime) {
+  return withLock_(() => {
+    const sh = staySheet_();
+    const row = ["'" + name, "'" + arrive, "'" + arriveTime, "'" + depart, "'" + departTime, new Date()];
+    const at = rows_(sh, 1).findIndex(r => String(r[0]) === name);
+    if (at >= 0) sh.getRange(at + 2, 1, 1, 6).setValues([row]);
+    else sh.appendRow(row);
+    return state_();
+  });
+}
+
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: "bad_request" }); }
@@ -98,6 +115,14 @@ function doPost(e) {
     const keys = Array.isArray(req.keys) ? req.keys.map(String) : [];
     if (!keys.length || keys.length > MAX_KEYS || keys.some(k => !k || k.length > 160)) return json_({ ok: false, error: "bad_request" });
     return mark_(req.action === "check" ? checkSheet_() : pantrySheet_(), keys, req.on === true, name);
+  }
+
+  if (req.action === "stay") {
+    const v = k => String(req[k] || "");
+    const ok = !HOSTS.includes(name) && STAY_DATE.test(v("arrive")) && (v("depart") === "" || STAY_DATE.test(v("depart")))
+      && STAY_TIME.test(v("arriveTime")) && STAY_TIME.test(v("departTime")) && (v("depart") === "" || v("depart") >= v("arrive"));
+    if (!ok) return json_({ ok: false, error: "bad_request" });
+    return stay_(name, v("arrive"), v("arriveTime"), v("depart"), v("departTime"));
   }
 
   return json_({ ok: false, error: "bad_request" });

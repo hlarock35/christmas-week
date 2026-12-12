@@ -204,8 +204,8 @@ const YEAR = 2026;
 const PEOPLE = [
   { name: "Mom", from: "12-21", to: "12-28" },
   { name: "Dad", from: "12-21", to: "12-28" },
-  { name: "Garrett", from: "12-21", to: "12-28" },
-  { name: "Rachel", from: "12-21", to: "12-28" },
+  { name: "Garrett", from: "12-21", to: "12-26" },
+  { name: "Rachel", from: "12-21", to: "12-26" },
   { name: "Erika", from: "12-21", to: "12-28" },
   { name: "Addison", from: "12-24", to: "12-28" },
   // Arrive the night of the 24th (after dinner) and leave the morning of the 28th.
@@ -425,8 +425,9 @@ const pantryOf = k => state.pantry.find(c => c.key === k) || null;
 const roleLabel = id => ROLES.find(r => r.id === id).label;
 
 const MOVES = [
-  ["Mon, Dec 21", "Erika and Maisie arrive"],
+  ["Mon, Dec 21", "Garrett, Rachel, Erika and Maisie arrive"],
   ["Thu, Dec 24", "Addison arrives. Harris and Chloe arrive in the evening"],
+  ["Sun, Dec 27", "Garrett and Rachel leave"],
   ["Mon, Dec 28", "Harris and Chloe leave in the morning"],
   ["Tue, Dec 29", "Addison leaves (about)"],
 ];

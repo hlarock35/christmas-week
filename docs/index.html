@@ -180,7 +180,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   .ask button { font-weight: 600; color: var(--accent); }
   .ask .ghost { padding: 0; font-weight: 500; color: var(--muted); }
   .tour-link { padding: 6px 0 4px; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-align: center; }
-  .tour-hl { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; scroll-margin: 90px 0 220px; }
+  .tour-hl { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; scroll-margin: 90px 0 var(--tour-h, 220px); }
   .tour { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(66px + env(safe-area-inset-bottom)); width: calc(100% - 24px); max-width: 560px; background: var(--bg); border: 1px solid var(--ink); border-radius: 8px; padding: 14px 16px 12px; z-index: 15; }
   .tour h4 { font-family: "Newsreader", Georgia, serif; font-weight: 500; font-size: 19px; margin-top: 2px; }
   .tour p { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
@@ -423,7 +423,7 @@ let tourStep = null;
 let plain = store.get("cw.plain") === "1";
 const TOUR = [
   { tab: "overview", at: "#me-pill", title: "Start with your name", text: "Tap here and pick who you are. Anything you sign up for is saved under that name." },
-  { tab: "overview", at: ".ask, .who-head", title: "Your travel dates", text: "Tell everyone when you arrive and leave, so each dinner's headcount is right. Change them any time here, or under Who's here when." },
+  { tab: "overview", at: ".ask, .who-head", title: "Your travel dates", text: "Tell everyone when you arrive and leave, so each dinner's headcount is right. To change them later, open Who's here when and tap your name." },
   { tab: "overview", at: ".night", title: "The week's dinners", text: "One row per night. Red text means the night still needs a head chef. Tap a night to see the menu and who's cooking." },
   { tab: "day", at: ".roles", title: "Pick a job", text: "On the Day tab, tap Claim to take a job. The head chef shops and runs dinner, the sous chef helps cook, and two people do the dishes. Bringing an appetizer or dessert is optional, just below." },
   { tab: "groceries", at: ".seg", title: "The shopping list", text: "Check things off as you buy them so nobody buys the same thing twice. View one meal at a time or the whole week." },
@@ -847,6 +847,7 @@ function render() {
 function renderTour() {
   document.querySelectorAll(".tour-hl").forEach(x => x.classList.remove("tour-hl"));
   document.querySelector(".tour")?.remove();
+  document.body.style.paddingBottom = "";
   if (tourStep === null) return;
   const st = TOUR[tourStep], last = tourStep === TOUR.length - 1;
   document.querySelector(st.at)?.classList.add("tour-hl");
@@ -855,6 +856,8 @@ function renderTour() {
   card.innerHTML = `<div class="label">${tourStep + 1} of ${TOUR.length}</div><h4>${st.title}</h4><p>${st.text}</p>
     <div class="tour-nav"><button class="ghost" data-tour="end">${last ? "Close" : "Skip"}</button>${tourStep ? `<button class="ghost" data-tour="back">Back</button>` : ""}<button class="btn" data-tour="${last ? "end" : "next"}">${last ? "Done" : "Next"}</button></div>`;
   document.body.appendChild(card);
+  document.body.style.paddingBottom = `${card.offsetHeight + 110}px`;
+  document.documentElement.style.setProperty("--tour-h", `${card.offsetHeight + 90}px`);
 }
 
 function tourGo(i) {

@@ -63,7 +63,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   .needs b { font-weight: 500; color: var(--accent); }
   .who-head { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
   .who-head .rm { flex: 1; }
-  .who.open .who-head .chev { transform: rotate(180deg); }
+  .who-head[aria-expanded="true"] .chev { transform: rotate(180deg); }
   .moves { margin: 14px 0 18px; font-size: 13.5px; }
   .moves div { display: flex; gap: 12px; padding: 3px 0; }
   .moves .when { width: 92px; flex: none; color: var(--muted); }
@@ -120,12 +120,6 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   .covers { font-size: 14px; line-height: 1.6; }
   .covers .later, .covers .dogs { color: var(--muted); }
 
-  .seg { display: flex; gap: 22px; border-bottom: 1px solid var(--rule); margin: 6px 0 4px; }
-  .seg button { padding: 10px 0; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
-  .seg button.on { color: var(--ink); border-bottom-color: var(--ink); }
-  .picker { width: 100%; font-family: "Newsreader", Georgia, serif; font-size: 20px; font-weight: 500; padding: 4px 0; -webkit-appearance: none; appearance: none;
-    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-    background-position: calc(100% - 12px) 55%, calc(100% - 7px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
   .meter { height: 2px; background: var(--rule); margin-top: 8px; }
   .meter i { display: block; height: 100%; background: var(--ink); }
   .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
@@ -187,6 +181,10 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   .tour .tour-nav { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
   .tour .tour-nav .ghost { padding: 7px 10px; }
   .tour .tour-nav .btn { margin: 0 0 0 auto; padding: 7px 16px; }
+  .sheet .news { margin: 12px 0 4px 18px; font-size: 14.5px; line-height: 1.45; }
+  .sheet .news li + li { margin-top: 8px; }
+  .sheet .news-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  .sheet .news-actions .btn { margin-top: 0; }
   .toast { position: fixed; left: 50%; bottom: calc(72px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 6px; font-size: 13.5px; font-weight: 500; z-index: 30; max-width: calc(100% - 40px); text-align: center; }
 </style>
 </head>
@@ -210,7 +208,7 @@ try { const t = localStorage.getItem("theme"); if (t === "light" || t === "dark"
   <button data-tab="overview"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h12M4 10h12M4 15h8"/></svg>Overview</button>
   <button data-tab="day"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3.5" y="4.5" width="13" height="12" rx="1.5"/><path d="M3.5 8.5h13M7 2.5v3M13 2.5v3"/></svg>Day</button>
   <button data-tab="groceries"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 6.5h10l-1 9.5H6z"/><path d="M7.5 6.5V5a2.5 2.5 0 0 1 5 0v1.5"/></svg>Market</button>
-  <button data-tab="me"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="7" r="3"/><path d="M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5"/></svg><span id="tab-me">My station</span></button>
+  <button data-tab="me"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="7" r="3"/><path d="M4 17c.8-3 3.2-4.5 6-4.5s5.2 1.5 6 4.5"/></svg>My jobs</button>
 </div></nav>
 
 <script>
@@ -236,16 +234,17 @@ const DOGS = ["Maisie", "Oscar"];
 const DOC_SERVES = 8;
 
 const ROLES = [
-  { id: "head", label: "Head chef", icon: "👨‍🍳", what: "buys the groceries, runs the kitchen" },
-  { id: "sous", label: "Sous chef", icon: "🔪", what: "second in command, preps and cooks" },
-  { id: "clean1", label: "Plongeur", plain: "Dishes", icon: "🧽", what: "dishes and cleanup" },
-  { id: "clean2", label: "Plongeur", plain: "Dishes", icon: "🧽", what: "dishes and cleanup" },
-  { id: "app", label: "Garde manger", plain: "Appetizer", icon: "🧀", what: "brings an appetizer" },
-  { id: "dessert", label: "Pâtissier", plain: "Dessert", icon: "🍪", what: "brings dessert" },
+  { id: "head", label: "Head chef", icon: "👨‍🍳", what: "buys the groceries and cooks dinner" },
+  { id: "sous", label: "Sous chef", icon: "🔪", what: "helps the head chef cook" },
+  { id: "clean1", label: "Dishes", icon: "🧽", what: "clears the table and does the dishes" },
+  { id: "clean2", label: "Dishes", icon: "🧽", what: "clears the table and does the dishes" },
+  { id: "app", label: "Appetizer", icon: "🧀", what: "brings an appetizer" },
+  { id: "dessert", label: "Dessert", icon: "🍪", what: "brings dessert" },
 ];
 const CREW = ["head", "sous", "clean1", "clean2"];
 
-const SECTIONS = ["Produce", "Meat & seafood", "Deli", "Dairy & eggs", "Frozen", "Bakery", "Pasta, baking & spices", "Canned & condiments", "Oils & vinegars", "Snacks & cereal"];
+// Ordered as a walk through the store, frozen last so it stays cold.
+const SECTIONS = ["Produce", "Bakery", "Deli", "Meat & seafood", "Pasta, baking & spices", "Canned & condiments", "Oils & vinegars", "Snacks & cereal", "Dairy & eggs", "Frozen"];
 
 const SALAD = ["Romaine or mixed greens (salad) | 2 large bags or heads"];
 const DIP_AND_BALLS = {
@@ -420,18 +419,16 @@ let tab = ["overview", "day", "groceries", "me"].includes(store.get("cw.tab")) ?
 const expanded = new Set(todayKey() ? [todayKey()] : []);
 let whoOpen = false;
 let tourStep = null;
-let plain = store.get("cw.plain") === "1";
+let dayGroceries = false;
 const TOUR = [
   { tab: "overview", at: "#me-pill", title: "Start with your name", text: "Tap here and pick who you are. Anything you sign up for is saved under that name." },
   { tab: "overview", at: ".ask, .who-head", title: "Your travel dates", text: "Tell everyone when you arrive and leave, so each dinner's headcount is right. To change them later, open Who's here when and tap your name." },
   { tab: "overview", at: ".night", title: "The week's dinners", text: "One row per night. Red text means the night still needs a head chef. Tap a night to see the menu and who's cooking." },
-  { tab: "day", at: ".roles", title: "Pick a job", text: "On the Day tab, tap Claim to take a job. The head chef shops and runs dinner, the sous chef helps cook, and two people do the dishes. Bringing an appetizer or dessert is optional, just below." },
-  { tab: "groceries", at: ".seg", title: "The shopping list", text: "Check things off as you buy them so nobody buys the same thing twice. View one meal at a time or the whole week." },
-  { tab: "me", at: "main", title: "Your jobs", text: "This tab lists what you've signed up for and the nights that still need help. If the kitchen words get in the way, switch to plain words at the bottom of the Overview." },
+  { tab: "day", at: ".roles", title: "Pick a job", text: "On the Day tab, tap Sign up to take a job. The head chef shops and cooks, the sous chef helps, and two people do the dishes. Bringing an appetizer or dessert is optional, just below." },
+  { tab: "groceries", at: "#market .sec-head", title: "The shopping list", text: "One list for the whole week, in the order you walk the store. Check things off as you buy them so nobody buys the same thing twice." },
+  { tab: "me", at: "main", title: "Your jobs", text: "My jobs lists what you've signed up for and the nights that still need help." },
 ];
 let day = defaultDay();
-let gmode = store.get("cw.gmode") === "master" ? "master" : "meal";
-let gday = day;
 
 // Preview mode mirrors Code.gs so the page can be tried before the script is deployed.
 const mock = {
@@ -485,9 +482,7 @@ async function api(body) {
 const holderOf = (d, r) => (state.signups.find(s => s.date === d && s.role === r) || {}).name || null;
 const checkOf = k => state.checks.find(c => c.key === k) || null;
 const pantryOf = k => state.pantry.find(c => c.key === k) || null;
-const lbl = r => plain && r.plain || r.label;
-const roleLabel = id => lbl(ROLES.find(r => r.id === id));
-const W = (kitchen, everyday) => plain ? everyday : kitchen;
+const roleLabel = id => ROLES.find(r => r.id === id).label;
 
 function moves() {
   const groups = new Map();
@@ -557,6 +552,30 @@ async function saveStay(name, v) {
   render();
 }
 
+// Bump NEWS_ID when the list changes so everyone sees it once more.
+const NEWS_ID = "2026-12-plain";
+function showNews() {
+  if (store.get("cw.news") === NEWS_ID || tourStep !== null || document.querySelector(".scrim")) return;
+  store.set("cw.news", NEWS_ID);
+  const bg = document.createElement("div");
+  bg.className = "scrim";
+  bg.innerHTML = `<div class="sheet"><h4>What's new</h4>
+    <ul class="news">
+      <li>Everything is in plain words. The jobs are Head chef, Sous chef, Dishes, Appetizer and Dessert.</li>
+      <li>Tap <b>Sign up</b> on any night to take a job. Your jobs are under <b>My jobs</b>.</li>
+      <li><b>Market</b> is now one shopping list in store order, with a note under each item saying which meal it's for.</li>
+      <li>Check your travel dates at the top of the front page.</li>
+    </ul>
+    <div class="news-actions"><button class="ghost" data-news="tour">Take the tour</button><button class="btn" data-news="ok">Got it</button></div></div>`;
+  bg.addEventListener("click", e => {
+    const b = e.target.closest("[data-news]");
+    if (!b && e.target !== bg) return;
+    bg.remove();
+    if (b && b.dataset.news === "tour") tourGo(0);
+  });
+  document.body.appendChild(bg);
+}
+
 function editStay(name) {
   const s = stayOf(name);
   const opts = (sel, blank) => (blank ? `<option value="">Not sure yet</option>` : "") +
@@ -595,7 +614,7 @@ function editStay(name) {
 async function tapSlot(d, role) {
   if (!me) return pickName(() => tapSlot(d, role));
   const holder = holderOf(d, role);
-  if (holder && holder !== me) return toast(`${holder} already has this ${W("station", "job")}.`);
+  if (holder && holder !== me) return toast(`${holder} already has this job.`);
   if (!holder && !atDinner(d).includes(me)) return toast(`You're not here for dinner on ${fmtDate(d)}.`);
   const action = holder ? "unsign" : "signup";
   if (action === "signup") state.signups.push({ date: d, role, name: me });
@@ -603,10 +622,10 @@ async function tapSlot(d, role) {
   render();
   try {
     const out = await api({ action, date: d, role, name: me });
-    if (out.error === "taken") toast(`${out.by} just took that ${W("station", "job")}.`);
+    if (out.error === "taken") toast(`${out.by} just took that job.`);
     else if (out.error === "busy") toast(`You're already ${roleLabel(out.role).toLowerCase()} that night.`);
     else if (!out.ok) toast("Couldn't save. Try again.");
-    else toast(action === "signup" ? `${W("Yes, Chef.", "Signed up:")} ${roleLabel(role)}, ${fmtDate(d)}.` : W("Heard. You're off that station.", "Removed. You're off that job."));
+    else toast(action === "signup" ? `Signed up: ${roleLabel(role)}, ${fmtDate(d)}.` : "Removed. You're off that job.");
   } catch (e) { toast("Couldn't reach the server."); }
   render();
 }
@@ -635,11 +654,11 @@ function roleRow(d, r) {
   const h = holderOf(d, r.id), mine = h && h === me;
   const away = !h && me && !atDinner(d).includes(me);
   const cls = mine ? "mine" : !h && r.id === "head" ? "need" : "";
-  const val = h ? (mine ? `${esc(h)}<small>Tap to drop</small>` : esc(h)) : `<span class="claim">Claim</span>`;
+  const val = h ? (mine ? `${esc(h)}<small>Tap to remove</small>` : esc(h)) : `<span class="claim">Sign up</span>`;
   const gone = h && !atDinner(d).includes(h);
   const desc = gone ? `<span style="color:var(--accent)">${esc(h)}'s travel dates say they're not here for this dinner</span>` : r.what[0].toUpperCase() + r.what.slice(1);
   return `<button class="role ${cls}" data-slot="${d}|${r.id}" ${away ? "disabled" : ""}>
-    <div class="rl"><div class="rn">${lbl(r)}</div><div class="rd">${desc}</div></div>
+    <div class="rl"><div class="rn">${r.label}</div><div class="rd">${desc}</div></div>
     <div class="rv">${val}</div></button>`;
 }
 
@@ -694,7 +713,7 @@ function viewOverview() {
     const meta = [head ? `Chef ${esc(head)}` : `<span class="need">Needs a head chef</span>`, oc ? `${oc} open` : "Fully staffed", ].join(" · ");
     const body = !open ? "" : `<div class="night-body">
         <ul class="courses">${m.dishes.map(x => `<li>${esc(x)}</li>`).join("")}${m.apps ? `<li><em>To start:</em> ${esc(m.apps.toLowerCase())}</li>` : ""}</ul>
-        <dl class="mini">${ROLES.map(r => { const h = holderOf(m.date, r.id); return `<dt>${lbl(r)}</dt><dd class="${h ? "" : "open"}">${h ? esc(h) : "Open"}</dd>`; }).join("")}</dl>
+        <dl class="mini">${ROLES.map(r => { const h = holderOf(m.date, r.id); return `<dt>${r.label}</dt><dd class="${h ? "" : "open"}">${h ? esc(h) : "Open"}</dd>`; }).join("")}</dl>
         <button class="more" data-day="${m.date}">Open full day ${ICON.right}</button>
       </div>`;
     return `<div class="night${open ? " open" : ""}">
@@ -725,7 +744,7 @@ function viewOverview() {
       <button class="who-head" data-who aria-expanded="${whoOpen}"><div class="rm"><div class="label">Who's here when</div><div class="rs muted" style="font-size:13px;margin-top:4px">${ppl} people · arrivals, departures and travel dates</div></div>${ICON.chevDown}</button>
       ${who}
     </section>
-    <section style="display:flex;justify-content:center;gap:20px"><button class="tour-link" data-tour="start">Take the tour</button><button class="tour-link" data-plain>${plain ? "Use kitchen words" : "Use plain words"}</button></section>`;
+    <section style="display:flex;justify-content:center;gap:20px"><button class="tour-link" data-tour="start">Take the tour</button></section>`;
 }
 
 function viewDay() {
@@ -747,19 +766,18 @@ function viewDay() {
       ${m.apps ? `<p class="starter">To start: ${esc(m.apps.toLowerCase())}</p>` : ""}
     </section>
     <section>
-      <div class="sec-head"><div class="label">${W("The brigade", "Cooking crew")}</div><span class="aside">${openCrew(day).length ? `${openCrew(day).length} of 4 open` : "Fully staffed"}</span></div>
+      <div class="sec-head"><div class="label">Cooking crew</div><span class="aside">${openCrew(day).length ? `${openCrew(day).length} of 4 open` : "Fully staffed"}</span></div>
       <div class="roles">${ROLES.filter(r => CREW.includes(r.id)).map(r => roleRow(day, r)).join("")}</div>
-      <div class="sec-head" style="margin-top:22px"><div class="label">${W("Extra stations", "Bring something")}</div><span class="aside">Optional</span></div>
+      <div class="sec-head" style="margin-top:22px"><div class="label">Bring something</div><span class="aside">Optional</span></div>
       <div class="roles">${ROLES.filter(r => !CREW.includes(r.id)).map(r => roleRow(day, r)).join("")}</div>
     </section>
     <section>
-      <div class="sec-head"><div class="label">${W("Covers", "At dinner")}</div><span class="aside">${atDinner(day).length} at the table</span></div>
+      <div class="sec-head"><div class="label">At dinner</div><span class="aside">${atDinner(day).length} at the table</span></div>
       ${coversText(day)}
     </section>
     <section>
-      <div class="sec-head"><div class="label">${W("Mise en place", "Groceries")}</div><span class="aside num">${p.got} of ${p.total} bought</span></div>
-      ${meter(p)}${scaleNote(day)}
-      ${groceryList(m.items)}
+      <button class="who-head" data-day-groceries aria-expanded="${dayGroceries}"><div class="rm"><div class="label">Groceries</div><div class="rs muted num" style="font-size:13px;margin-top:4px">${p.got} of ${p.total} bought${holderOf(day, "head") ? ` · ${esc(holderOf(day, "head"))} is shopping` : ""}</div></div>${ICON.chevDown}</button>
+      ${dayGroceries ? `<div style="margin-top:12px">${meter(p)}${scaleNote(day)}${groceryList(m.items)}</div>` : ""}
     </section>`;
 }
 
@@ -775,35 +793,35 @@ function masterRows() {
 }
 
 function viewGroceries() {
-  let body;
-  if (gmode === "meal") {
-    const m = mealOf(gday), p = progress(m), head = holderOf(gday, "head");
-    body = `<section>
-      <select class="picker" id="gday" aria-label="Meal">${MEALS.map(x => `<option value="${x.date}" ${x.date === gday ? "selected" : ""}>${fmtDate(x.date)} · ${esc(x.title)}</option>`).join("")}</select>
-      <div class="sec-head" style="margin:6px 0 0"><span class="aside">${head ? `Head chef ${esc(head)}` : "No head chef yet"}</span><span class="aside num">${p.got} of ${p.total} bought</span></div>
-      ${meter(p)}${scaleNote(gday)}
-      ${groceryList(m.items)}</section>`;
-  } else {
-    let out = "", sec = null;
-    masterRows().forEach(r => {
-      if (r.section !== sec) { sec = r.section; out += `<div class="gsec">${esc(sec)}</div>`; }
-      if (r.kind === "pantry") { out += itemRow(r); return; }
-      const keys = r.parts.map(x => x.key);
-      const done = keys.every(k => checkOf(k)), some = !done && keys.some(k => checkOf(k));
-      const flag = r.label ? `<span class="flag">check label</span>` : "";
-      const when = r.parts.map(x => `${fmtDate(x.date)} ${esc(x.amt)}${checkOf(x.key) ? " ✓" : ""}`).join(" · ");
-      out += `<button class="gi ${done ? "done" : some ? "partial" : ""}" data-keys="${esc(keys.join(","))}" data-list="check" data-on="${done ? "0" : "1"}">
-        <span class="cb">${done ? ICON.check : ""}</span><div class="gb"><div class="gn">${esc(r.name)}${flag}</div><div class="gx">${when}</div></div><div class="ga num">${r.parts.length > 1 ? `${r.parts.length} meals` : ""}</div></button>`;
-    });
-    body = `<section style="padding-top:8px"><p class="note" style="margin:0 0 4px">Every meal's list combined into one shopping trip. Checking a line here marks it bought on each meal.</p>${out}</section>`;
-  }
-  return `<div class="seg"><button data-gmode="meal" class="${gmode === "meal" ? "on" : ""}">By meal</button><button data-gmode="master" class="${gmode === "master" ? "on" : ""}">Whole week</button></div>
-    <p class="note"><span style="color:var(--accent);font-style:italic">Check label</span> means the product can contain almond or mushroom ingredients. Rachel is allergic to almonds.</p>
-    ${body}`;
+  const g = MEALS.map(progress).reduce((a, p) => ({ got: a.got + p.got, total: a.total + p.total }), { got: 0, total: 0 });
+  let out = "", sec = null;
+  masterRows().forEach(r => {
+    if (r.section !== sec) { sec = r.section; out += `<div class="gsec">${esc(sec)}</div>`; }
+    const same = r.kind === "pantry" || r.parts.every(x => x.amt === r.parts[0].amt);
+    const meal = x => `${esc(mealOf(x.date).title)} (${fmtDate(x.date)})${checkOf(x.key) ? " ✓" : ""}`;
+    const forMeals = !same ? r.parts.map(x => `${meal(x)}: ${esc(x.amt)}`).join(" · ")
+      : r.parts.map(meal).join(", ") + (r.kind === "pantry" ? "" : ` · ${esc(r.parts[0].amt)}${r.parts.length > 1 ? " each" : ""}`);
+    if (r.kind === "pantry") {
+      const mark = pantryOf(r.key);
+      out += `<button class="gi ${mark ? "have" : ""}" data-keys="${esc(r.key)}" data-list="pantry" data-on="${mark ? "0" : "1"}">
+        <span class="cb">${mark ? ICON.check : ""}</span><div class="gb"><div class="gn">${esc(r.name)}<span class="flag pantry">pantry</span></div><div class="gx">${mark ? `In the pantry · ${esc(mark.by)}` : `Tap if we already have it`}</div><div class="gx">For ${forMeals}</div></div></button>`;
+      return;
+    }
+    const keys = r.parts.map(x => x.key);
+    const done = keys.every(k => checkOf(k)), some = !done && keys.some(k => checkOf(k));
+    const flag = r.label ? `<span class="flag">check label</span>` : "";
+    out += `<button class="gi ${done ? "done" : some ? "partial" : ""}" data-keys="${esc(keys.join(","))}" data-list="check" data-on="${done ? "0" : "1"}">
+      <span class="cb">${done ? ICON.check : ""}</span><div class="gb"><div class="gn">${esc(r.name)}${flag}</div><div class="gx">For ${forMeals}</div></div></button>`;
+  });
+  return `<section id="market">
+      <div class="sec-head"><div class="label">Shopping list</div><span class="aside num">${g.got} of ${g.total} bought</span></div>
+      ${meter(g)}
+      <p class="note">The whole week in one list, in store order. <span style="color:var(--accent);font-style:italic">Check label</span> means it can contain almond or mushroom. Rachel is allergic to almonds.</p>
+      ${out}</section>`;
 }
 
 function viewMe() {
-  if (!me) return `<div class="empty"><p>Choose your name to see your ${W("stations", "jobs")}.</p><button class="btn" data-pick>Choose name</button></div>`;
+  if (!me) return `<div class="empty"><p>Choose your name to see your jobs.</p><button class="btn" data-pick>Choose name</button></div>`;
   const p = PEOPLE.find(x => x.name === me);
   const order = r => ROLES.findIndex(x => x.id === r);
   const mine = state.signups.filter(s => s.name === me).sort((a, b) => a.date.localeCompare(b.date) || order(a.role) - order(b.role));
@@ -813,13 +831,13 @@ function viewMe() {
   const dateCol = d => `<div class="date"><small>${fmtDate(d).split(" ")[0]}</small><b>${Number(d.slice(3))}</b></div>`;
   return `
     <section>
-      <div class="label">${W("Chef de partie", "Your page")}</div>
+      <div class="label">Your page</div>
       <h2 class="serif" style="font-weight:500;font-size:28px;margin:4px 0 2px">${esc(me)}</h2>
       <p class="muted" style="font-size:13.5px">${p.host ? "Hosting all week." : esc(staySummary(me)) + "."} ${!myDays.length ? "Not at any dinners on these dates." : myDays.length === DATES.length ? "At dinner every night." : `At ${myDays.length} dinner${myDays.length > 1 ? "s" : ""}: ${myDays.map(d => fmtDate(d)).join(", ")}.`}</p>
       ${p.host ? "" : `<button class="btn" data-stay="${esc(me)}">Edit travel dates</button>`}
     </section>
     <section>
-      <div class="sec-head"><div class="label">${W("Your stations", "Your jobs")}</div><span class="aside">${mine.length}</span></div>
+      <div class="sec-head"><div class="label">Your jobs</div><span class="aside">${mine.length}</span></div>
       ${mine.length ? mine.map(s => `<button class="row-link" data-day="${s.date}">${dateCol(s.date)}<div class="rm"><div class="rt">${roleLabel(s.role)}</div><div class="rs">${esc(mealOf(s.date).title)}</div></div>${ICON.right}</button>`).join("") : `<p class="muted" style="font-size:14px">Nothing claimed yet.</p>`}
     </section>
     ${shop.length ? `<section><div class="sec-head"><div class="label">Your shopping</div></div>${shop.map(m => { const q = progress(m); return `<button class="row-link" data-gshop="${m.date}">${dateCol(m.date)}<div class="rm"><div class="rt">${esc(m.title)}</div>${meter(q)}</div><span class="num muted" style="font-size:13px">${q.got}/${q.total}</span></button>`; }).join("")}</section>` : ""}
@@ -836,7 +854,6 @@ function render() {
   document.getElementById("banner").innerHTML = !SCRIPT_URL
     ? `<div class="notice">Preview. Changes are saved on this device only.</div>`
     : loadErr ? `<div class="notice err">Can't reach the server. Showing the last saved version.</div>` : "";
-  document.getElementById("tab-me").textContent = W("My station", "My jobs");
   document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   const v = document.getElementById("view");
   if (!loaded && SCRIPT_URL) { v.innerHTML = `<div class="empty">Loading…</div>`; return; }
@@ -882,18 +899,16 @@ document.addEventListener("click", e => {
   if (el.dataset.toggle) { const d = el.dataset.toggle; expanded.has(d) ? expanded.delete(d) : expanded.add(d); return render(); }
   if (el.dataset.tour) { const t = el.dataset.tour; return tourGo(t === "start" ? 0 : t === "next" ? tourStep + 1 : t === "back" ? tourStep - 1 : null); }
   if (el.hasAttribute("data-tour-dismiss")) { store.set("cw.tour", "done"); return render(); }
-  if (el.hasAttribute("data-plain")) { plain = !plain; store.set("cw.plain", plain ? "1" : null); return render(); }
   if (el.hasAttribute("data-stay-ok")) { const { arrive, arriveTime, depart, departTime } = stayOf(me); return saveStay(me, { arrive, arriveTime, depart, departTime }); }
+  if (el.hasAttribute("data-day-groceries")) { dayGroceries = !dayGroceries; return render(); }
   if (el.hasAttribute("data-who")) { whoOpen = !whoOpen; return render(); }
   if (el.hasAttribute("data-expand-all")) { const all = expanded.size === DATES.length; DATES.forEach(d => all ? expanded.delete(d) : expanded.add(d)); return render(); }
   if (el.dataset.go !== undefined) { day = DATES[Number(el.dataset.go)]; render(); return scrollTo(0, 0); }
   if (el.dataset.day) { day = el.dataset.day; return setTab("day"); }
-  if (el.dataset.gshop) { gday = el.dataset.gshop; gmode = "meal"; store.set("cw.gmode", gmode); return setTab("groceries"); }
-  if (el.dataset.gmode) { gmode = el.dataset.gmode; store.set("cw.gmode", gmode); return render(); }
+  if (el.dataset.gshop) { day = el.dataset.gshop; dayGroceries = true; return setTab("day"); }
   if (el.dataset.slot) { const [d, r] = el.dataset.slot.split("|"); return tapSlot(d, r); }
   if (el.dataset.keys) return tapItem(el.dataset.keys.split(","), el.dataset.list, el.dataset.on === "1");
 });
-document.addEventListener("change", e => { if (e.target.id === "gday") { gday = e.target.value; render(); } });
 
 async function refresh() {
   if (pending || document.hidden || document.querySelector(".scrim")) return;
@@ -912,7 +927,7 @@ document.addEventListener("visibilitychange", refresh);
 setInterval(refresh, POLL_MS);
 sleeps();
 render();
-refresh();
+refresh().then(showNews);
 </script>
 </body>
 </html>
